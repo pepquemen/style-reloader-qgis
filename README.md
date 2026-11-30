@@ -39,6 +39,14 @@ to push QGIS symbology to the server and pull server styles back into a project.
 - **Download SLD** — save any server style to disk as an `.sld` file.
 - **Publish / reload** — export QGIS layer symbology to SLD and push it to GeoServer in bulk,
   optionally assigning the uploaded style to the matching layer.
+- **SLD files** — bulk-upload styles straight from `.sld` files (or a whole folder), with no
+  QGIS layer needed, to the active workspace or as global styles; optionally assign them to
+  layers of **any** workspace, as default or alternative style. Layers named like the style
+  are matched automatically.
+- **Assign styles in bulk** — styles of any workspace (or global styles) on the left,
+  published layers of any workspace on the right with their current default style: apply
+  one style to many layers at once, or *Match by name* to give each layer the style of its
+  same name — as default or alternative style.
 - **Right-click reload** — reload the style of a single layer straight from the layer tree.
 - **Clear error reporting** — when QGIS can't export a style to SLD (e.g. an unsupported
   label or symbol setting) the log shows QGIS's own reason, also written to
@@ -94,6 +102,13 @@ Plugin Manager:
 5. Use **Publication** to select project layers (vector or raster) and push their styles
    to GeoServer, with the option to assign each style to its layer. If a layer fails, the
    log line explains why.
+6. Use **SLD files** to upload `.sld` files directly: add files or a folder, adjust the style
+   names, choose whether to overwrite existing styles, and optionally pick the workspace whose
+   layers should receive them. GeoServer may refuse a workspace style on a layer of another
+   workspace — upload them as **global styles** when they are shared across workspaces.
+7. Use **Assign** to apply existing GeoServer styles to published layers in bulk: choose the
+   styles' workspace and the layers' workspace, check the layers, then *Apply «style»* or
+   *Match by name*.
 
 > **Tip:** always connect over **HTTPS**. Over plain HTTP the credentials travel using
 > HTTP Basic Auth and can be intercepted; the plugin will warn you before saving an

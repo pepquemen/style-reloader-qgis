@@ -2,7 +2,7 @@
 name=Style Reloader for GeoServer
 qgisMinimumVersion=3.16
 description=A QGIS plugin to sync layer styles from QGIS to GeoServer via REST API
-version=0.1.4
+version=0.2.0
 author=Josep Quevedo i Pau Morell
 email=josep.quevedo@uib.cat
 about=Style Reloader allows you to export layer styles as SLD and push them directly to your GeoServer instance with one click.
@@ -14,6 +14,9 @@ license=GPLv3
 tags=geoserver,sld,styles,rest,sync,cartography,style management
 category=Web
 changelog=
+    0.2.0
+    - New "Assign" page: bulk-assign GeoServer styles (any workspace or global) to published layers of any workspace, one style to many layers or matched by name
+    - New "SLD files" page: bulk-upload styles from .sld files (or a folder) to a workspace or as global styles, without loading them in a QGIS layer, and assign them to layers of any workspace (default or alternative style)
     0.1.4
     - Detailed error when a style can't be exported to SLD (QGIS's own message, also written to Log Messages → "Style Reloader")
     - GeoServer's response text shown when an upload fails

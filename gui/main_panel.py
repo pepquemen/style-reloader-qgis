@@ -14,6 +14,8 @@ from core.geoserver_api import GeoServerAPI
 from gui.reload_page import ReloadPage
 from gui.connections_page import ConnectionsPage
 from gui.styles_page import StylesPage
+from gui.sld_import_page import SldImportPage
+from gui.assign_page import AssignPage
 from gui.about_page import AboutPage
 from gui.icons import themed_icon
 from gui.styles import STYLESHEET, SIDEBAR_STYLESHEET
@@ -70,7 +72,9 @@ class MainPanel(QDialog):
             ("Connections", "nav_connections.svg", 0),
             ("Styles", "nav_styles.svg", 1),
             ("Publication", "nav_publication.svg", 2),
-            ("About", "nav_about.svg", 3),
+            ("SLD files", "nav_sld.svg", 3),
+            ("Assign", "ic_apply.svg", 4),
+            ("About", "nav_about.svg", 5),
         ]
         for label, icon_file, index in nav_items:
             item = QListWidgetItem(
@@ -152,12 +156,16 @@ class MainPanel(QDialog):
         self.connections_page = ConnectionsPage()
         self.styles_page = StylesPage(self.api)
         self.reload_page = ReloadPage(self.api)
+        self.sld_page = SldImportPage(self.api)
+        self.assign_page = AssignPage(self.api)
         self.about_page = AboutPage()
 
         self.stack.addWidget(self.connections_page)  # index 0
         self.stack.addWidget(self.styles_page)        # index 1
         self.stack.addWidget(self.reload_page)        # index 2
-        self.stack.addWidget(self.about_page)         # index 3
+        self.stack.addWidget(self.sld_page)           # index 3
+        self.stack.addWidget(self.assign_page)        # index 4
+        self.stack.addWidget(self.about_page)         # index 5
 
         self.main_layout.addWidget(content_widget)
 
@@ -181,7 +189,7 @@ class MainPanel(QDialog):
     def _on_page_changed(self, index):
         """Show or hide header depending on the page."""
         self.stack.setCurrentIndex(index)
-        self.header_widget.setVisible(index in [1, 2])
+        self.header_widget.setVisible(index in [1, 2, 3, 4])
 
     def _load_connections(self):
         """Load all saved connections into the ComboBox."""
@@ -228,6 +236,8 @@ class MainPanel(QDialog):
             self.api.set_workspace(workspace)
             self.reload_page.set_api(self.api)
             self.styles_page.set_api(self.api)
+            self.sld_page.set_api(self.api)
+            self.assign_page.set_api(self.api)
 
     def _set_status(self, connected):
         """Update the connection status pill."""

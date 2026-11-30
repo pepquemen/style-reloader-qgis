@@ -152,6 +152,114 @@ class GeoServerAPI:
         )
         return r.status_code in (200, 201)
 
+    # ── Workspace-explicit helpers (SLD file import) ─────────────────
+    #
+    # These take the target workspace as an argument instead of using the
+    # active one, so styles can be uploaded to one workspace and assigned to
+    # layers of another. workspace=None means GLOBAL styles (/rest/styles).
+
+    def _styles_base(self, workspace):
+        if workspace:
+            return f"{self.url}/rest/workspaces/{_seg(workspace)}/styles"
+        return f"{self.url}/rest/styles"
+
+    def style_exists_in(self, workspace, style_name):
+        r = self._request("GET", f"{self._styles_base(workspace)}/{_seg(style_name)}.json")
+        return r.status_code == 200
+
+    def upload_style_to(self, workspace, style_name, sld_content, content_type,
+                        overwrite=True):
+        """
+        Create (POST) or overwrite (PUT) a style from raw SLD text.
+        Returns (ok, action, response). With overwrite=False an existing
+        style is left untouched and action == "skipped (exists)".
+        """
+        headers = {"Content-Type": content_type}
+        body = sld_content.encode('utf-8')
+        base = self._styles_base(workspace)
+        if self.style_exists_in(workspace, style_name):
+            if not overwrite:
+                return True, "skipped (exists)", None
+            r = self._request("PUT", f"{base}/{_seg(style_name)}", headers=headers,
+                              params={"raw": "true"}, data=body)
+            return r.status_code in (200, 201), "updated", r
+        r = self._request("POST", base, headers=headers,
+                          params={"name": style_name, "raw": "true"}, data=body)
+        return r.status_code in (200, 201), "created", r
+
+    def get_styles_of(self, workspace):
+        """Style names of a workspace, or global styles if workspace is None."""
+        r = self._request("GET", f"{self._styles_base(workspace)}.json")
+        if r.status_code != 200:
+            return []
+        styles = (r.json() or {}).get('styles') or {}
+        if not isinstance(styles, dict):
+            return []
+        return sorted(st['name'] for st in styles.get('style', []))
+
+    def get_layer_default_style(self, layer_ws, layer_name):
+        """'ws:style' (or 'style' if global) of a layer's default style, or None."""
+        r = self._request("GET", f"{self.url}/rest/layers/{_seg(layer_ws)}:{_seg(layer_name)}.json")
+        if r.status_code != 200:
+            return None
+        ds = ((r.json() or {}).get('layer') or {}).get('defaultStyle') or {}
+        return ds.get('name')
+
+    def get_layers_of(self, workspace):
+        """Published layer names (vector and raster) of a workspace."""
+        r = self._request("GET", f"{self.url}/rest/workspaces/{_seg(workspace)}/layers.json")
+        if r.status_code != 200:
+            return []
+        layers = (r.json() or {}).get('layers') or {}
+        if not isinstance(layers, dict):
+            return []
+        return sorted(l['name'] for l in layers.get('layer', []))
+
+    def assign_style_to(self, layer_ws, layer_name, style_ws, style_name,
+                        as_default=True):
+        """
+        Assign a style (from style_ws, or global if style_ws is None) to the
+        layer layer_ws:layer_name, either as its default style or added to
+        its list of alternative styles. Returns (ok, message).
+        """
+        url = f"{self.url}/rest/layers/{_seg(layer_ws)}:{_seg(layer_name)}"
+        s_name = xml_escape(style_name)
+        s_ws = xml_escape(style_ws) if style_ws else None
+        qualified = f"{s_ws}:{s_name}" if s_ws else s_name
+
+        def style_xml(tag):
+            ws_xml = f"<workspace>{s_ws}</workspace>" if s_ws else ""
+            return f"<{tag}><name>{qualified}</name>{ws_xml}</{tag}>"
+
+        if as_default:
+            xml = f"<layer>{style_xml('defaultStyle')}</layer>"
+        else:
+            r = self._request("GET", url + ".json")
+            if r.status_code != 200:
+                return False, f"layer not found (HTTP {r.status_code})"
+            info = (r.json() or {}).get('layer', {})
+            current = (info.get('styles') or {}).get('style') or []
+            if isinstance(current, dict):
+                current = [current]
+            names = [c.get('name') for c in current if c.get('name')]
+            if qualified in names:
+                return True, "already an alternative style"
+            parts = []
+            for c in current:
+                n = xml_escape(c.get('name', ''))
+                w = c.get('workspace')
+                w_xml = f"<workspace>{xml_escape(w)}</workspace>" if w else ""
+                parts.append(f"<style><name>{n}</name>{w_xml}</style>")
+            parts.append(style_xml('style'))
+            xml = f"<layer><styles>{''.join(parts)}</styles></layer>"
+
+        r = self._request("PUT", url, headers={"Content-Type": "application/xml"},
+                          data=xml.encode('utf-8'))
+        if r.status_code in (200, 201):
+            return True, "assigned" if as_default else "added as alternative style"
+        text = (r.text or "").strip()[:300]
+        return False, f"HTTP {r.status_code}" + (f" — {text}" if text else "")
+
     def get_workspaces(self):
         """Return the list of available workspaces."""
         url = f"{self.url}/rest/workspaces.json"
